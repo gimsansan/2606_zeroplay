@@ -16,6 +16,8 @@ const SHORTCUTS = [
   { keys: 'Share', desc: '코드가 담긴 URL 복사' },
   { keys: 'wr + Tab', desc: 'Render tracking 코드 삽입 (React / RN)' },
   { keys: 'Auto Run', desc: '켜면 500ms 후 자동 실행, 끄면 Run / Ctrl+S만' },
+  { keys: 'Keep Logs', desc: '켜면 Run 시 콘솔·렌더 로그 유지, 끄면 Run마다 초기화' },
+  { keys: '경계선 드래그', desc: '데스크톱: 에디터↔출력 좌우, Preview↔콘솔 상하 크기 조절' },
 ] as const;
 
 export function HelpDialog({ open, onClose }: HelpDialogProps) {

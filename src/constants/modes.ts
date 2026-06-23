@@ -45,7 +45,10 @@ export const MODE_MAP = Object.fromEntries(
 
 export const STORAGE_KEY = 'zeroplay-state-v1';
 export const AUTO_RUN_STORAGE_KEY = 'zeroplay-auto-run-v1';
+export const KEEP_LOGS_STORAGE_KEY = 'zeroplay-keep-logs-v1';
 export const HELP_SEEN_STORAGE_KEY = 'zeroplay-help-seen-v1';
+export const PANE_SPLIT_STORAGE_KEY = 'zeroplay-pane-split-v1';
+export const CONSOLE_SPLIT_STORAGE_KEY = 'zeroplay-console-split-v1';
 
 export const DEBOUNCE_MS = 500;
 

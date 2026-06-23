@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { Terminal, Paintbrush, Trash2 } from 'lucide-react';
 import { RENDER_TRACKING_SNIPPET_HINT } from '../Editor/registerRenderTrackingSnippet';
 import type { ConsoleEntry, RenderEvent } from '../../types';
@@ -43,6 +44,14 @@ export function VirtualConsole({
   onClear,
   showRenderTab,
 }: VirtualConsoleProps) {
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    el.scrollTop = el.scrollHeight;
+  }, [logs, renders, activeTab]);
+
   return (
     <div className="flex flex-col h-full bg-slate-950 border-t border-slate-800">
       <div className="flex items-center justify-between px-3 py-2 border-b border-slate-800 bg-slate-900/50">
@@ -93,7 +102,10 @@ export function VirtualConsole({
         </button>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-3 font-mono text-xs leading-relaxed">
+      <div
+        ref={scrollRef}
+        className="flex-1 overflow-y-auto p-3 font-mono text-xs leading-relaxed"
+      >
         {activeTab === 'console' ? (
           logs.length === 0 ? (
             <p className="text-slate-600 italic">No output yet. Run your code to see logs here.</p>

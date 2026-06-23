@@ -13,7 +13,10 @@ import {
 } from 'lucide-react';
 import { ModeSelector } from './components/Layout/ModeSelector';
 import { AutoRunToggle } from './components/Layout/AutoRunToggle';
+import { KeepLogsToggle } from './components/Layout/KeepLogsToggle';
 import { HelpDialog } from './components/Layout/HelpDialog';
+import { PaneResizeHandle } from './components/Layout/PaneResizeHandle';
+import { ConsoleResizeHandle } from './components/Layout/ConsoleResizeHandle';
 import { CodeEditor } from './components/Editor/CodeEditor';
 import { PreviewFrame } from './components/Output/PreviewFrame';
 import { VirtualConsole } from './components/Output/VirtualConsole';
@@ -21,6 +24,9 @@ import { usePlaygroundState } from './hooks/usePlaygroundState';
 import { useUrlState } from './hooks/useUrlState';
 import { useDebouncedCallback } from './hooks/useDebouncedExecution';
 import { useAutoRun } from './hooks/useAutoRun';
+import { useKeepLogs } from './hooks/useKeepLogs';
+import { usePaneSplit, useMediaQuery } from './hooks/usePaneSplit';
+import { useConsoleSplit } from './hooks/useConsoleSplit';
 import { executeJavaScript } from './engines/javascriptRunner';
 import { executePython, preloadPyodide } from './engines/pythonRunner';
 import { MODE_MAP, HELP_SEEN_STORAGE_KEY } from './constants/modes';
@@ -44,8 +50,17 @@ export default function App() {
   const runIdRef = useRef(0);
   const prevModeRef = useRef<PlaygroundMode | null>(null);
   const codeEffectReadyRef = useRef(false);
+  const mainSplitRef = useRef<HTMLDivElement>(null);
+  const editorPaneRef = useRef<HTMLDivElement>(null);
+  const previewSplitRef = useRef<HTMLDivElement>(null);
+  const consolePaneRef = useRef<HTMLDivElement>(null);
+
+  const isDesktop = useMediaQuery('(min-width: 768px)');
+  const { editorPercent, startDrag } = usePaneSplit(mainSplitRef, editorPaneRef);
+  const { consolePercent, startConsoleDrag } = useConsoleSplit(previewSplitRef, consolePaneRef);
 
   const { autoRun, setAutoRun } = useAutoRun();
+  const { keepLogs, setKeepLogs } = useKeepLogs();
 
   const modeConfig = MODE_MAP[mode];
   const showPreview = modeConfig.showPreview;
@@ -84,7 +99,7 @@ export default function App() {
 
     const runId = ++runIdRef.current;
     setIsRunning(true);
-    clearOutput();
+    if (!keepLogs) clearOutput();
     updateUrl();
 
     const onDone = () => {
@@ -102,7 +117,7 @@ export default function App() {
     } else {
       setRefreshKey((k) => k + 1);
     }
-  }, [mode, code, addLog, clearOutput, updateUrl]);
+  }, [mode, code, addLog, clearOutput, keepLogs, updateUrl]);
 
   const { debounced: debouncedRun, flush: flushRun } = useDebouncedCallback(runCode);
 
@@ -242,6 +257,7 @@ export default function App() {
             {copied ? <Check size={16} className="text-green-400" /> : <Share2 size={16} />}
           </button>
           <AutoRunToggle enabled={autoRun} onChange={setAutoRun} />
+          <KeepLogsToggle enabled={keepLogs} onChange={setKeepLogs} />
           <button
             onClick={() => flushRun()}
             disabled={isRunning}
@@ -279,12 +295,14 @@ export default function App() {
       </div>
 
       {/* Main content */}
-      <div className="flex flex-1 min-h-0">
+      <div ref={mainSplitRef} className="flex flex-1 min-h-0">
         {/* Editor pane */}
         <div
+          ref={editorPaneRef}
           className={`${
             mobileView === 'editor' ? 'flex' : 'hidden'
-          } md:flex flex-col w-full md:w-1/2 border-r border-slate-800 min-h-0`}
+          } md:flex flex-col min-h-0 shrink-0 w-full md:w-auto`}
+          style={isDesktop ? { width: `${editorPercent}%` } : undefined}
         >
           <div className="px-3 py-1.5 text-xs text-slate-500 border-b border-slate-800/50 bg-slate-900/30 flex items-center gap-2">
             <Code2 size={12} />
@@ -296,11 +314,13 @@ export default function App() {
           </div>
         </div>
 
+        <PaneResizeHandle onPointerDown={startDrag} />
+
         {/* Output pane */}
         <div
           className={`${
             mobileView === 'output' ? 'flex' : 'hidden'
-          } md:flex flex-col w-full md:w-1/2 min-h-0`}
+          } md:flex flex-col flex-1 min-w-0 min-h-0`}
         >
           <AnimatePresence mode="wait">
             {showPreview ? (
@@ -315,26 +335,33 @@ export default function App() {
                   <Monitor size={12} />
                   Live Preview
                 </div>
-                <div className="flex-1 min-h-0 relative">
-                  <PreviewFrame
-                    code={code}
-                    mode={mode as 'react' | 'react-native'}
-                    refreshKey={refreshKey}
-                    onLog={addLog}
-                    onRender={addRender}
-                    onError={handlePreviewError}
-                    onDone={handlePreviewDone}
-                  />
-                </div>
-                <div className="h-48 shrink-0">
-                  <VirtualConsole
-                    logs={logs}
-                    renders={renders}
-                    activeTab={consoleTab}
-                    onTabChange={setConsoleTab}
-                    onClear={clearOutput}
-                    showRenderTab
-                  />
+                <div ref={previewSplitRef} className="flex flex-col flex-1 min-h-0">
+                  <div className="flex-1 min-h-0 relative">
+                    <PreviewFrame
+                      code={code}
+                      mode={mode as 'react' | 'react-native'}
+                      refreshKey={refreshKey}
+                      onLog={addLog}
+                      onRender={addRender}
+                      onError={handlePreviewError}
+                      onDone={handlePreviewDone}
+                    />
+                  </div>
+                  <ConsoleResizeHandle onPointerDown={startConsoleDrag} />
+                  <div
+                    ref={consolePaneRef}
+                    className={`shrink-0 min-h-0 ${isDesktop ? '' : 'h-48'}`}
+                    style={isDesktop ? { height: `${consolePercent}%` } : undefined}
+                  >
+                    <VirtualConsole
+                      logs={logs}
+                      renders={renders}
+                      activeTab={consoleTab}
+                      onTabChange={setConsoleTab}
+                      onClear={clearOutput}
+                      showRenderTab
+                    />
+                  </div>
                 </div>
               </motion.div>
             ) : (
