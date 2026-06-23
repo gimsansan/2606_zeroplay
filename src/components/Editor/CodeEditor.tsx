@@ -7,6 +7,7 @@ import {
   disposeRenderTrackingSnippet,
   setRenderTrackingSnippet,
 } from './registerRenderTrackingSnippet';
+import { RnShimNotice } from './RnShimNotice';
 
 interface CodeEditorProps {
   mode: PlaygroundMode;
@@ -54,30 +55,33 @@ export function CodeEditor({ mode, code, onChange }: CodeEditorProps) {
   useEffect(() => () => disposeRenderTrackingSnippet(), []);
 
   return (
-    <div className="h-full w-full overflow-hidden">
-      <Editor
-        path={`zeroplay-${mode}`}
-        height="100%"
-        language={config.language}
-        theme="vs-dark"
-        defaultValue={code}
-        onChange={(value) => onChange(value ?? '')}
-        onMount={handleMount}
-        options={{
-          minimap: { enabled: false },
-          fontSize: 14,
-          lineNumbers: 'on',
-          scrollBeyondLastLine: false,
-          wordWrap: 'on',
-          tabSize: 2,
-          automaticLayout: true,
-          padding: { top: 12 },
-          smoothScrolling: true,
-          cursorBlinking: 'smooth',
-          renderLineHighlight: 'all',
-          snippetSuggestions: 'top',
-        }}
-      />
+    <div className="flex flex-col h-full w-full overflow-hidden">
+      {mode === 'react-native' && <RnShimNotice code={code} />}
+      <div className="flex-1 min-h-0">
+        <Editor
+          path={`zeroplay-${mode}`}
+          height="100%"
+          language={config.language}
+          theme="vs-dark"
+          defaultValue={code}
+          onChange={(value) => onChange(value ?? '')}
+          onMount={handleMount}
+          options={{
+            minimap: { enabled: false },
+            fontSize: 14,
+            lineNumbers: 'on',
+            scrollBeyondLastLine: false,
+            wordWrap: 'on',
+            tabSize: 2,
+            automaticLayout: true,
+            padding: { top: 12 },
+            smoothScrolling: true,
+            cursorBlinking: 'smooth',
+            renderLineHighlight: 'all',
+            snippetSuggestions: 'top',
+          }}
+        />
+      </div>
     </div>
   );
 }

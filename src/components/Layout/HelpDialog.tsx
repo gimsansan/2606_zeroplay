@@ -12,6 +12,7 @@ const SHORTCUTS = [
   { keys: 'Ctrl+Z', desc: '에디터 되돌리기' },
   { keys: 'Ctrl+Y', desc: '에디터 다시 실행 (Mac: Ctrl+Shift+Z)' },
   { keys: 'ZeroPlay 클릭', desc: '에디터 비우기' },
+  { keys: 'Preview Reset', desc: 'React/RN 미리보기 iframe 중단·재시작 (무한루프 등)' },
   { keys: '↺ Reset', desc: '예제 코드로 복원' },
   { keys: 'Share', desc: '코드가 담긴 URL 복사' },
   { keys: 'wr + Tab', desc: 'Render tracking 코드 삽입 (React / RN)' },

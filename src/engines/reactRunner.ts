@@ -3,6 +3,50 @@ import { createLogEntry } from '../utils/console';
 
 export type PreviewMode = 'react' | 'react-native';
 
+export const RN_SHIMMED_APIS = [
+  'View',
+  'Text',
+  'TouchableOpacity',
+  'ScrollView',
+  'Image',
+  'TextInput',
+  'StyleSheet',
+  'Platform',
+  'Pressable',
+  'SafeAreaView',
+  'ActivityIndicator',
+  'FlatList',
+] as const;
+
+const RN_UNSUPPORTED_API_PATTERNS: { name: string; pattern: RegExp }[] = [
+  { name: 'Animated', pattern: /\bAnimated\b/ },
+  { name: 'Dimensions', pattern: /\bDimensions\b/ },
+  { name: 'PixelRatio', pattern: /\bPixelRatio\b/ },
+  { name: 'Alert', pattern: /\bAlert\b/ },
+  { name: 'Linking', pattern: /\bLinking\b/ },
+  { name: 'StatusBar', pattern: /\bStatusBar\b/ },
+  { name: 'Modal', pattern: /\bModal\b/ },
+  { name: 'KeyboardAvoidingView', pattern: /\bKeyboardAvoidingView\b/ },
+  { name: 'SectionList', pattern: /\bSectionList\b/ },
+  { name: 'Switch', pattern: /\bSwitch\b/ },
+  { name: 'Button', pattern: /\bButton\b/ },
+  { name: 'Vibration', pattern: /\bVibration\b/ },
+  { name: 'AppState', pattern: /\bAppState\b/ },
+  { name: 'BackHandler', pattern: /\bBackHandler\b/ },
+  { name: 'Share', pattern: /\bShare\b/ },
+  { name: 'PermissionsAndroid', pattern: /\bPermissionsAndroid\b/ },
+  { name: 'NativeModules', pattern: /\bNativeModules\b/ },
+  { name: 'requireNativeComponent', pattern: /\brequireNativeComponent\b/ },
+];
+
+export function findUnsupportedRNApis(code: string): string[] {
+  return RN_UNSUPPORTED_API_PATTERNS.filter(({ pattern }) => pattern.test(code)).map(
+    ({ name }) => name,
+  );
+}
+
+export const RN_UNSUPPORTED_APIS = RN_UNSUPPORTED_API_PATTERNS.map(({ name }) => name);
+
 function buildReactRunnerHtml(code: string, mode: PreviewMode): string {
   const escaped = JSON.stringify(code);
   const isRN = mode === 'react-native';
@@ -46,6 +90,22 @@ function buildReactRunnerHtml(code: string, mode: PreviewMode): string {
 
   const rnArgs = isRN
     ? ', View, Text, TouchableOpacity, ScrollView, Image, TextInput, StyleSheet, Platform, Pressable, SafeAreaView, ActivityIndicator, FlatList'
+    : '';
+
+  const rnGuardScript = isRN
+    ? `
+  function checkUnsupportedRN(code) {
+    const patterns = ${JSON.stringify(RN_UNSUPPORTED_API_PATTERNS.map(({ name, pattern }) => [name, pattern.source]))};
+    const found = patterns.filter(([name, source]) => new RegExp(source).test(code)).map(([name]) => name);
+    if (found.length) {
+      throw new Error(
+        'ZeroPlay RN web shim does not support: ' + found.join(', ') +
+        '. Supported: ${RN_SHIMMED_APIS.join(', ')}'
+      );
+    }
+  }
+  checkUnsupportedRN(userCode);
+`
     : '';
 
   return `<!DOCTYPE html>
@@ -103,6 +163,26 @@ function buildReactRunnerHtml(code: string, mode: PreviewMode): string {
     return Tracked;
   }
 
+  class PreviewErrorBoundary extends React.Component {
+    constructor(props) {
+      super(props);
+      this.state = { hasError: false, error: null };
+    }
+    static getDerivedStateFromError(error) {
+      return { hasError: true, error };
+    }
+    componentDidCatch(error) {
+      parent.postMessage({ type: 'error', message: error.message || String(error) }, '*');
+    }
+    render() {
+      if (this.state.hasError) {
+        const msg = this.state.error?.message || String(this.state.error);
+        return createElement('div', { className: 'error-overlay' }, msg);
+      }
+      return this.props.children;
+    }
+  }
+
   ${rnShims}
 
   const render = (element) => {
@@ -110,11 +190,14 @@ function buildReactRunnerHtml(code: string, mode: PreviewMode): string {
     if (!rootEl._reactRoot) {
       rootEl._reactRoot = ReactDOM.createRoot(rootEl);
     }
-    rootEl._reactRoot.render(element);
+    rootEl._reactRoot.render(
+      createElement(PreviewErrorBoundary, null, element)
+    );
     parent.postMessage({ type: 'done' }, '*');
   };
 
   try {
+    ${rnGuardScript}
     const transformed = Babel.transform(userCode, {
       presets: [['react', { runtime: 'classic', pragma: 'createElement', pragmaFrag: 'Fragment' }]],
       filename: 'playground.jsx',

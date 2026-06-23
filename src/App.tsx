@@ -2,6 +2,7 @@ import { useState, useCallback, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Play,
+  Square,
   Share2,
   RotateCcw,
   Download,
@@ -190,6 +191,11 @@ export default function App() {
     }
   };
 
+  const handlePreviewReset = useCallback(() => {
+    setRefreshKey((k) => k + 1);
+    setIsRunning(false);
+  }, []);
+
   const handlePreviewDone = useCallback(() => setIsRunning(false), []);
   const handlePreviewError = useCallback(
     (msg: string) => {
@@ -334,6 +340,16 @@ export default function App() {
                 <div className="px-3 py-1.5 text-xs text-slate-500 border-b border-slate-800/50 bg-slate-900/30 flex items-center gap-2">
                   <Monitor size={12} />
                   Live Preview
+                  <button
+                    type="button"
+                    onClick={handlePreviewReset}
+                    className="ml-auto flex items-center gap-1.5 px-2 py-1 rounded-md text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition-colors"
+                    title="미리보기 중단·재시작 (iframe 리셋)"
+                    aria-label="Preview reset"
+                  >
+                    <Square size={12} />
+                    <span>Reset</span>
+                  </button>
                 </div>
                 <div ref={previewSplitRef} className="flex flex-col flex-1 min-h-0">
                   <div className="flex-1 min-h-0 relative">
